@@ -9,6 +9,7 @@ import {
   Loader2,
   Printer,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   Upload,
   Wand2,
@@ -17,6 +18,7 @@ import {
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { MarkAnswers } from "@/components/studio/MarkAnswers";
 import { PrintDialog } from "@/components/studio/PrintDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +57,7 @@ function MockPaperPage() {
         <PastPapers selected={paperId} onSelect={setPaperId} />
       </div>
       {paperId ? (
-        <PaperView id={paperId} />
+        <PaperView key={paperId} id={paperId} onOpenPaper={setPaperId} />
       ) : (
         <section className="glass-panel grid min-h-[420px] place-items-center rounded-2xl p-8 text-center">
           <div className="max-w-sm">
@@ -340,7 +342,7 @@ const STAGES: { status: PaperStatus; label: string; detail: string }[] = [
   { status: "rendering", label: "Render", detail: "HTML → PDF" },
 ];
 
-function PaperView({ id }: { id: string }) {
+function PaperView({ id, onOpenPaper }: { id: string; onOpenPaper: (id: string) => void }) {
   const qc = useQueryClient();
   const [printing, setPrinting] = useState<PrintSource | null>(null);
   const paper = useQuery({
@@ -377,6 +379,11 @@ function PaperView({ id }: { id: string }) {
           <p className="text-sm text-muted-foreground">
             {[p.subject, p.grade, p.board].filter(Boolean).join(" · ")} · {p.total_marks} marks ·{" "}
             {p.duration_minutes} min
+            {p.focus_topics?.length ? (
+              <span className="ml-2 rounded bg-cyan/15 px-1.5 py-0.5 text-xs text-cyan">
+                focus: {p.focus_topics.join(", ")}
+              </span>
+            ) : null}
             {p.source === "stub" && (
               <span className="ml-2 rounded bg-amber-400/15 px-1.5 py-0.5 text-xs text-amber-300">
                 offline generator — set GEMINI_API_KEY
@@ -405,7 +412,7 @@ function PaperView({ id }: { id: string }) {
         </p>
       )}
 
-      {v && <VerificationCard paper={p} />}
+      {v && <TrustReport paper={p} />}
 
       {p.status === "ready" && (
         <>
@@ -437,6 +444,8 @@ function PaperView({ id }: { id: string }) {
               <Blueprint paper={p} />
             </TabsContent>
           </Tabs>
+
+          <MarkAnswers paper={p} onOpenPaper={onOpenPaper} />
         </>
       )}
 
@@ -488,51 +497,115 @@ function Stepper({ status }: { status: PaperStatus }) {
   );
 }
 
-function VerificationCard({ paper }: { paper: MockPaper }) {
+function TrustReport({ paper }: { paper: MockPaper }) {
   const v = paper.verification!;
   const audit = v.answer_audit ?? [];
-  return (
-    <div className="rounded-xl border border-border bg-background/40 p-4">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <span className="flex items-center gap-1.5 font-medium">
-          {v.passed ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          ) : (
-            <XCircle className="h-4 w-4 text-destructive" />
-          )}
-          Marks check: {v.total_marks_actual}/{v.total_marks_expected}
-        </span>
-        <span className="text-muted-foreground">{v.question_count} questions</span>
-        {paper.blueprint?.sections.map((s) => (
-          <span key={s.id} className="text-muted-foreground">
-            {s.id}: {v.section_totals[s.id] ?? 0}
-          </span>
-        ))}
-      </div>
-      {[...v.issues, ...audit.map((a) => `Q${a.number}: ${a.issue}`)].length > 0 && (
-        <ul className="mt-3 space-y-1 text-xs">
-          {v.issues.map((i) => (
-            <li key={i} className="flex gap-1.5 text-destructive">
-              <XCircle className="h-3.5 w-3.5 shrink-0" /> {i}
-            </li>
-          ))}
-          {audit.map((a) => (
-            <li key={a.number} className="flex gap-1.5 text-amber-300">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> Q{a.number}: {a.issue}
-            </li>
-          ))}
-        </ul>
-      )}
-      {v.auto_fixes.length > 0 && (
-        <details className="mt-2 text-xs text-muted-foreground">
-          <summary className="cursor-pointer">{v.auto_fixes.length} automatic fix(es)</summary>
-          <ul className="mt-1 list-disc pl-5">
-            {v.auto_fixes.map((f, i) => (
+  const repaired = v.repaired ?? [];
+  const sections = paper.blueprint?.sections ?? [];
+  const aiChecked = paper.source === "gemini";
+
+  type Check = { ok: boolean | "warn" | "off"; title: string; detail: React.ReactNode };
+  const checks: Check[] = [
+    {
+      ok: v.total_marks_actual === v.total_marks_expected,
+      title: `Marks add up: ${v.total_marks_actual}/${v.total_marks_expected}`,
+      detail: sections.map((s) => `${s.id}: ${v.section_totals[s.id] ?? 0}`).join(" · "),
+    },
+    {
+      ok: v.issues.length === 0,
+      title: `Structure matches the blueprint (${v.question_count} questions, ${sections.length} sections)`,
+      detail:
+        v.issues.length > 0
+          ? v.issues.join(" ")
+          : "Every question has text and an answer; MCQs have 4 options; no duplicates.",
+    },
+    {
+      ok: true,
+      title:
+        v.auto_fixes.length + repaired.length === 0
+          ? "No problems needed fixing"
+          : `${v.auto_fixes.length + repaired.length} problem(s) caught and fixed automatically`,
+      detail:
+        v.auto_fixes.length + repaired.length > 0 ? (
+          <ul className="list-disc pl-4">
+            {[...repaired.map((r) => `AI repair pass: ${r}`), ...v.auto_fixes].map((f, i) => (
               <li key={i}>{f}</li>
             ))}
           </ul>
-        </details>
-      )}
+        ) : (
+          "The generated paper was already consistent."
+        ),
+    },
+    {
+      ok: !aiChecked ? "off" : audit.length === 0 ? true : "warn",
+      title: !aiChecked
+        ? "Second-examiner answer check (needs Gemini)"
+        : audit.length === 0
+          ? "A second AI examiner re-solved every question — all answers agree"
+          : `Second AI examiner flagged ${audit.length} answer(s) to double-check`,
+      detail: !aiChecked
+        ? "When GEMINI_API_KEY is set, an independent examiner solves each question and compares it with the answer key."
+        : audit.length > 0 && (
+            <ul className="space-y-0.5">
+              {audit.map((a) => (
+                <li key={a.number}>
+                  Q{a.number}: {a.issue}
+                </li>
+              ))}
+            </ul>
+          ),
+    },
+  ];
+  if (v.moderation) {
+    checks.push({
+      ok: v.moderation.allowed,
+      title: v.moderation.allowed ? "Safety check passed" : "Safety check failed",
+      detail: v.moderation.allowed
+        ? "No unsafe content found."
+        : v.moderation.flagged_terms.join(", "),
+    });
+  }
+
+  const passed = checks.filter((c) => c.ok === true).length;
+  const counted = checks.filter((c) => c.ok !== "off").length;
+  return (
+    <div className="rounded-xl border border-border bg-background/40 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-display font-semibold">
+          <ShieldCheck className="h-5 w-5 text-emerald-400" /> Trust report
+        </h3>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+            passed === counted
+              ? "bg-emerald-400/15 text-emerald-300"
+              : "bg-amber-400/15 text-amber-300"
+          }`}
+        >
+          {passed}/{counted} checks passed
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Every paper is checked before you see it, so you can trust the marks and the answer key.
+      </p>
+      <ul className="mt-3 space-y-2">
+        {checks.map((c, i) => (
+          <li key={i} className="flex gap-2.5 text-sm">
+            {c.ok === true ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            ) : c.ok === "warn" ? (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            ) : c.ok === "off" ? (
+              <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+            )}
+            <div className="min-w-0">
+              <p className={c.ok === "off" ? "text-muted-foreground" : ""}>{c.title}</p>
+              {c.detail && <div className="mt-0.5 text-xs text-muted-foreground">{c.detail}</div>}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

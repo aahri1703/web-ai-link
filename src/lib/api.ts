@@ -174,6 +174,7 @@ export interface Verification {
   issues: string[];
   repaired?: string[];
   answer_audit?: { number: number; issue: string }[];
+  moderation?: { allowed: boolean; flagged_terms: string[] };
 }
 
 export interface MockPaper {
@@ -187,6 +188,8 @@ export interface MockPaper {
   duration_minutes: number;
   difficulty: string;
   material_ids: string[];
+  focus_topics: string[] | null;
+  from_attempt_id: string | null;
   blueprint: { topics: string[]; sections: BlueprintSection[] } | null;
   questions: Question[] | null;
   verification: Verification | null;
@@ -209,6 +212,33 @@ export interface CreatePaperInput {
   difficulty: "easy" | "medium" | "hard" | "mixed";
   instructions?: string;
   material_ids: string[];
+}
+
+export type AttemptStatus = "marking" | "marked" | "failed";
+
+export interface AttemptResult {
+  number: number;
+  topic: string;
+  max_marks: number;
+  marks_awarded: number;
+  student_answer: string;
+  feedback: string;
+}
+
+export interface Attempt {
+  id: string;
+  paper_id: string;
+  status: AttemptStatus;
+  source: "gemini" | "offline" | null;
+  file_urls: string[];
+  results: AttemptResult[] | null;
+  score: number | null;
+  total_marks: number | null;
+  topic_scores: Record<string, { scored: number; total: number }> | null;
+  weak_topics: string[] | null;
+  summary: string | null;
+  error_message: string | null;
+  created_at: string;
 }
 
 export type PrintSource = "design" | "paper" | "answer_key";
@@ -298,6 +328,17 @@ const realApi = {
   getPaper: (id: string) => request<MockPaper>(`/api/papers/${id}`),
   listPapers: () => request<MockPaper[]>("/api/papers"),
   regeneratePaper: (id: string) => post<MockPaper>(`/api/papers/${id}/regenerate`),
+
+  // Answer marking
+  submitAttempt: (paperId: string, files: File[], typed: Record<string, string>) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    if (Object.keys(typed).length) form.append("typed_answers", JSON.stringify(typed));
+    return request<Attempt>(`/api/papers/${paperId}/attempts`, { method: "POST", body: form });
+  },
+  listAttempts: (paperId: string) => request<Attempt[]>(`/api/papers/${paperId}/attempts`),
+  getAttempt: (id: string) => request<Attempt>(`/api/attempts/${id}`),
+  practiceWeakTopics: (attemptId: string) => post<MockPaper>(`/api/attempts/${attemptId}/practice`),
 
   // Print queue
   createPrintJob: (input: {
