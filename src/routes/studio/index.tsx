@@ -17,7 +17,6 @@ import { toast } from "sonner";
 import { PrintDialog } from "@/components/studio/PrintDialog";
 import { Button } from "@/components/ui/button";
 import { api, fileUrl, type DesignRequest } from "@/lib/api";
-import { DEMO_MODE } from "@/lib/demo";
 
 export const Route = createFileRoute("/studio/")({
   component: DesignChat,
@@ -34,7 +33,6 @@ type Msg =
     };
 
 const SUGGESTIONS = [
-  ...(DEMO_MODE ? ["Create a house image"] : []),
   "A colourful A3 poster about the solar system",
   "A logo for our school eco club, minimal style",
   "A worksheet on fractions for class 5",
@@ -58,7 +56,11 @@ function DesignChat() {
   const [printing, setPrinting] = useState<DesignRequest | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [messages, busy]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise from scrollIntoView, and
+    // React would treat a returned value as the effect's cleanup and crash.
+    bottom.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy]);
 
   const say = (m: Omit<Extract<Msg, { role: "agent" }>, "id" | "role">) =>
     setMessages((ms) => [...ms, { id: uid(), role: "agent", ...m }]);
@@ -118,7 +120,7 @@ function DesignChat() {
   };
 
   const confirm = async (job: DesignRequest) => {
-    const out = await run("Preparing a print-ready PDF…", () => api.confirmDesign(job.id));
+    const out = await run("Preparing a print-ready page…", () => api.confirmDesign(job.id));
     if (!out) return;
     setActive(null);
     qc.invalidateQueries({ queryKey: ["designs"] });
@@ -227,7 +229,7 @@ function DesignChat() {
 }
 
 function designTitle(job: DesignRequest) {
-  const i = job.structured_info ?? {};
+  const i: { subject?: string; purpose?: string } = job.structured_info ?? {};
   return `${(i.subject ?? "Design").replace(/\b\w/g, (c) => c.toUpperCase())} ${i.purpose ?? ""}`.trim();
 }
 
@@ -313,7 +315,7 @@ function AgentMessage({
                   </Button>
                   <Button size="sm" variant="outline" asChild>
                     <a href={fileUrl(job.print_url)} target="_blank" rel="noreferrer">
-                      <Download /> Print-ready PDF
+                      <Download /> Open print-ready page
                     </a>
                   </Button>
                 </>
@@ -357,7 +359,8 @@ function RecentDesigns({ onPrint }: { onPrint: (j: DesignRequest) => void }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm">{designTitle(d)}</p>
               <p className="text-xs text-muted-foreground">
-                {d.structured_info?.size ?? "A4"} · {d.page_count ?? 1} page
+                {d.structured_info?.size ?? "A4"} ·{" "}
+                {d.output_type === "image" ? "image" : "document"}
               </p>
             </div>
             <Button

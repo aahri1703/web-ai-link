@@ -25,7 +25,7 @@ export const Route = createFileRoute("/studio")({
 const tabs = [
   { to: "/studio", label: "Design", icon: Palette, exact: true },
   { to: "/studio/papers", label: "Mock paper", icon: FileText, exact: false },
-  { to: "/studio/print", label: "Print queue", icon: Printer, exact: false },
+  { to: "/studio/print", label: "Printing", icon: Printer, exact: false },
 ] as const;
 
 function StudioLayout() {
@@ -75,8 +75,8 @@ function StudioShell() {
 
       {DEMO_MODE && (
         <div className="relative border-b border-amber-400/40 bg-amber-400/10 px-4 py-2 text-center text-xs text-amber-200">
-          <strong>Demo mode</strong> — no AI is connected. Ask for a house to see a sample image,
-          then try printing it. The school printer is simulated.
+          <strong>Demo mode</strong> — anyone can try the studio without signing in. Work is saved
+          in this browser only.
         </div>
       )}
 
@@ -100,43 +100,23 @@ function StatusPills() {
   const health = useQuery({
     queryKey: ["health"],
     queryFn: api.health,
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
     retry: false,
   });
-  const quota = useQuery({
-    queryKey: ["quota"],
-    queryFn: api.quota,
-    refetchInterval: 15_000,
-    retry: false,
-  });
-
-  if (health.isError) {
-    return (
-      <span className="shrink-0 rounded-full border border-destructive/50 bg-destructive/15 px-3 py-1 text-xs text-destructive">
-        Backend offline
-      </span>
-    );
-  }
-  const h = health.data;
+  const on = health.data?.gemini_configured;
+  if (health.data === undefined) return null;
   return (
-    <div className="hidden shrink-0 items-center gap-2 md:flex">
-      {h && h.shared_printer !== "none" && (
-        <span
-          title={`School printer (${h.shared_printer})`}
-          className="flex items-center gap-1.5 rounded-full border border-border bg-glass px-3 py-1 text-xs text-muted-foreground"
-        >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${h.shared_printer_online ? "bg-emerald-400" : "bg-amber-400"}`}
-          />
-          School printer {h.shared_printer_online ? "online" : "offline"}
-        </span>
-      )}
-      {quota.data && (
-        <span className="rounded-full border border-border bg-glass px-3 py-1 text-xs text-muted-foreground tabular-nums">
-          {quota.data.remaining}/{quota.data.daily_limit} pages left
-        </span>
-      )}
-    </div>
+    <span
+      title={
+        on
+          ? "Gemini is connected: real AI papers, marking and designs"
+          : "No GEMINI_API_KEY on the server: using the built-in offline generators"
+      }
+      className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border bg-glass px-3 py-1 text-xs text-muted-foreground md:flex"
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-emerald-400" : "bg-amber-400"}`} />
+      {on ? "AI connected" : "Offline mode"}
+    </span>
   );
 }
 

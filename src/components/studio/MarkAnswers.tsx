@@ -103,7 +103,7 @@ export function MarkAnswers({
         <div className="space-y-2">
           {!canReadPhotos && (
             <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-2.5 text-xs text-amber-200">
-              Reading handwriting needs GEMINI_API_KEY on the backend. Until it's set, use “Type
+              Reading handwriting needs GEMINI_API_KEY on the server. Until it's set, use “Type
               answers”.
             </p>
           )}

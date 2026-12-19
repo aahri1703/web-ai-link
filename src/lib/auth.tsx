@@ -3,7 +3,7 @@
 import type { Auth, User } from "firebase/auth";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { setTokenGetter } from "@/lib/api";
+import { setStudent, setTokenGetter } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/demo";
 
 // Demo mode skips Firebase sign-in so the site can be tried on any domain.
@@ -51,7 +51,11 @@ const AuthContext = createContext<AuthState>({
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(DEMO_MODE ? DEMO_USER : null);
+  const [user, setUser] = useState<User | null>(() => {
+    // Set before the first render so saved papers load from the right student.
+    if (DEMO_MODE) setStudent(DEMO_USER.uid);
+    return DEMO_MODE ? DEMO_USER : null;
+  });
   const [loading, setLoading] = useState(!DEMO_MODE);
 
   useEffect(() => {
@@ -62,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Every API call sends a fresh ID token; Firebase refreshes it hourly.
       setTokenGetter(() => auth.currentUser?.getIdToken() ?? Promise.resolve(null));
       unsub = onIdTokenChanged(auth, (u) => {
+        setStudent(u?.uid ?? null); // each student's saved papers stay separate
         setUser(u);
         setLoading(false);
       });

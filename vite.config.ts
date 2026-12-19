@@ -7,6 +7,9 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // Vercel: AI steps (paper writing, marking photos) can take up to a minute.
+  // The Lovable config passes these straight to nitro; its types just don't list `vercel`.
+  nitro: { vercel: { functions: { maxDuration: 60 } } } as { preset?: string },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

@@ -103,7 +103,7 @@ function PaperForm({ onCreated }: { onCreated: (id: string) => void }) {
         setSelected((s) => new Set(s).add(m.id));
         if (m.char_count === 0) {
           toast.warning(`${m.filename}: no readable text found`, {
-            description: "Scanned pages and photos need GEMINI_API_KEY on the backend to be read.",
+            description: "Scanned pages and photos need GEMINI_API_KEY on the server to be read.",
           });
         }
       } catch (e) {
@@ -339,7 +339,7 @@ const STAGES: { status: PaperStatus; label: string; detail: string }[] = [
   { status: "blueprinting", label: "Blueprint", detail: "Sections, question types, marks" },
   { status: "writing", label: "Questions & answers", detail: "Gemini text model" },
   { status: "verifying", label: "Verify", detail: "Marks check, answer audit" },
-  { status: "rendering", label: "Render", detail: "HTML → PDF" },
+  { status: "rendering", label: "Render", detail: "Print-ready pages" },
 ];
 
 function PaperView({ id, onOpenPaper }: { id: string; onOpenPaper: (id: string) => void }) {
@@ -421,10 +421,10 @@ function PaperView({ id, onOpenPaper }: { id: string; onOpenPaper: (id: string) 
               onClick={() => setPrinting("paper")}
               className="bg-[image:var(--gradient-brand)]"
             >
-              <Printer /> Print paper ({p.page_count} pages)
+              <Printer /> Print paper
             </Button>
             <Button variant="outline" onClick={() => setPrinting("answer_key")}>
-              <Printer /> Print answer key ({p.answer_key_page_count})
+              <Printer /> Print answer key
             </Button>
           </div>
 
@@ -621,7 +621,7 @@ function PdfPreview({ url }: { url: string | null }) {
         rel="noreferrer"
         className="flex items-center justify-center gap-1.5 border-t border-border bg-secondary/30 py-2 text-xs text-muted-foreground hover:text-foreground"
       >
-        <Download className="h-3.5 w-3.5" /> Open / download PDF
+        <Download className="h-3.5 w-3.5" /> Open full page (Print → Save as PDF to download)
       </a>
     </div>
   );

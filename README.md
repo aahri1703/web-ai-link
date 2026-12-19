@@ -1,137 +1,41 @@
-# ConnectAI Platform
+# AI Exam Coach (ConnectAI Studio)
 
-Create a modern, premium front-facing landing page for an AI Website Connector platform. The website itself is the product — do not design an AI chatbot interface.
+Turns a student's own notes, worksheets and past papers into **verified practice papers**, marks
+their **handwritten answers from a photo**, and builds the next paper around their **weak topics**.
+Also includes a design studio for posters, logos, flyers, worksheets and notes. Everything prints
+on any printer through the device's own print window.
 
-Visual Style
+**One website, nothing else to run.** It deploys to Vercel as a single project:
 
-Futuristic but clean SaaS aesthetic
+- Pages and app logic run in the browser; papers, designs and marks are saved in the browser
+  (IndexedDB) for each signed-in student.
+- AI work goes through one server function (`src/lib/ai-server.ts`) that runs as a Vercel
+  function and keeps the Gemini key secret. It only answers signed-in students.
+- With no Gemini key the whole app still works, using built-in offline generators.
 
-Dark background with subtle gradients
+## Deploy on Vercel
 
-Black/deep navy base with electric blue, purple, and cyan accents
+1. Import this repo in Vercel (framework is detected automatically; Root Directory = repo root).
+2. Project -> Settings -> Environment Variables:
+   - `GEMINI_API_KEY` = your key from Google AI Studio (aistudio.google.com)
+   - optional `VITE_DEMO_MODE` = `true` to let anyone try it without signing in
+3. Deploy. Then in Firebase console -> Authentication -> Settings -> Authorized domains, add your
+   `*.vercel.app` domain so Google sign-in works there.
 
-Glassmorphism cards with soft borders and glow effects
+## Run locally
 
-Smooth animations and micro-interactions
-
-Professional enough for a real technology startup
-
-Responsive on desktop, tablet, and mobile
-
-Hero Section
-
-Large headline:
-
-“Connect Your Website to AI.”
-
-Subheadline:
-
-“Power your website with intelligent AI integrations — without rebuilding your entire stack.”
-
-Add two CTA buttons:
-
-Connect Your Website
-
-Explore Integrations
-
-Include a large futuristic visual showing a website in the center connected through glowing lines to different services, APIs, databases, and AI systems.
-
-Navigation
-
-Top navigation:
-
-Logo: ConnectAI
-
-Product
-
-Integrations
-
-How It Works
-
-Pricing
-
-Documentation
-
-Get Started button
-
-Features Section
-
-Create 3–4 visually impressive cards:
-
-Easy Integration — Connect existing websites with minimal setup.
-
-Smart Connections — Link websites to APIs, databases, and AI services.
-
-Real-Time Data — Keep connected systems synchronized.
-
-Secure by Design — Modern authentication and secure data handling.
-
-How It Works
-
-Show a simple 3-step process:
-
-01 — Connect
-Enter your website or choose an integration.
-
-02 — Configure
-Choose what services and data your website should connect to.
-
-03 — Launch
-Activate the connection and start using your integrated website.
-
-Integration Showcase
-
-Display recognizable integration-style cards for:
-
-Websites
-
-APIs
-
-Databases
-
-Analytics
-
-CRM
-
-AI services
-
-Automation tools
-
-Use glowing connection lines between them to visually communicate that the platform connects everything together.
-
-Bottom CTA
-
-Large closing section:
-
-“Your website. Connected to everything.”
-
-Subtext:
-“Build smarter digital experiences without the complexity.”
-
-Button:
-Start Connecting →
-
-Important
-
-The design should feel like the landing page of a serious AI infrastructure/SaaS company, not an AI chat website. Avoid chat bubbles, conversation screens, robot faces, or chatbot layouts. Focus on website connectivity, integrations, automation, APIs, and a polished futuristic SaaS brand.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/195016a3-a62e-4122-92f9-68ed6057b7b2).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+```bash
+npm install
+cp .env.example .env   # add GEMINI_API_KEY (optional)
 npm run dev
 ```
+
+## Where things are
+
+| | |
+|---|---|
+| `src/lib/ai-server.ts` | the server function: Gemini calls, prompts, sign-in check |
+| `src/lib/api.ts` | app logic: design flow, paper pipeline, marking, print history |
+| `src/lib/engine/` | paper blueprint + verification, offline generators, safety check, printable pages |
+| `src/lib/store.ts` | saving in the browser |
+| `src/routes/studio/` | Design, Mock paper and Printing pages |
